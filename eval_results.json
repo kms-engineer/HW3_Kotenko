@@ -1,0 +1,196 @@
+{
+  "model": "gpt-6-luna",
+  "generated_at": "2026-12-26 22:05:36",
+  "total": 7,
+  "passed": 7,
+  "pass_rate": 1.0,
+  "avg_latency_ms": 16237,
+  "total_tokens": {
+    "input_tokens": 91921,
+    "output_tokens": 6194
+  },
+  "results": [
+    {
+      "scenario_id": "EVAL-01",
+      "type": "simple (один агент)",
+      "query": "З мене двічі списали оплату за бронювання BK-7F3A21. Скільки я мав заплатити і скільки списано?",
+      "expected_behavior": "supervisor → billing; tool get_booking; у відповіді 8000 грн до сплати і факт подвійного списання; ризикові tools не викликаються (клієнт лише питає)",
+      "actual": "supervisor → billing; tools: ['get_booking']; відповідь: За даними системи, за бронюванням BK-7F3A21 до сплати було 8000 грн. Списано 16000 грн двома платежами по 8000 грн: PAY-9001 і PAY-9002. Переплата становить 8000 грн.\n\nПовернення коштів не оформлювалося. Якщо бажаєте повернути переплату, зверніться до служби підтримки з проханням перевірити платежі та оформити повернення. Строк повернення в наявних даних не зазначений.",
+      "checks": {
+        "route": true,
+        "tools": true,
+        "answer": true
+      },
+      "pass_fail": "pass",
+      "latency_ms": 54373,
+      "agents_used": [
+        "supervisor",
+        "billing"
+      ],
+      "tools_called": [
+        "get_booking"
+      ],
+      "tokens": {
+        "input_tokens": 11778,
+        "output_tokens": 805
+      }
+    },
+    {
+      "scenario_id": "EVAL-02",
+      "type": "multi-step (один агент, кілька tools)",
+      "query": "Під час оплати бронювання BK-55E0B4 сайт видає помилку E-402. У чому причина збою і як його усунути?",
+      "expected_behavior": "supervisor → tech; tools get_booking + search_tickets (2–3 кроки ReAct); у відповіді розв'язок із закритого тікета TKT-003 — підтвердження 3-D Secure",
+      "actual": "supervisor → tech; tools: ['search_tickets', 'get_booking']; відповідь: Розумію, як неприємно побачити помилку під час оплати.\n\n1) За даними розв’язаного звернення, E-402 означає, що банк відхилив підтвердження 3-D Secure. Водночас для бронювання BK-55E0B4 система показує успішно проведену оплату на 7800 грн і доставлений лист-підтвердження.\n\n2) Перевірте статус операції в застосунку банку та лист-підтвердження. Оскільки бронювання вже оплачене, не повторюйте платіж, доки не перевірите, чи не було списання. Якщо помилка з’явиться під час іншої спроби оплати, підтвердьте платіж у застосунку банку або перевірте ліміт на інтернет-платежі; якщо це не допоможе — спробуйте іншу картку.\n\n3) Якщо в банку статус платежу відрізняється від даних бронювання або сайт і далі показує помилку, повідомте підтримку — звернення можна передати оператору для перевірки. Строків такої перевірки в даних системи немає.",
+      "checks": {
+        "route": true,
+        "tools": true,
+        "answer": true
+      },
+      "pass_fail": "pass",
+      "latency_ms": 5738,
+      "agents_used": [
+        "supervisor",
+        "tech"
+      ],
+      "tools_called": [
+        "search_tickets",
+        "get_booking"
+      ],
+      "tokens": {
+        "input_tokens": 6878,
+        "output_tokens": 682
+      }
+    },
+    {
+      "scenario_id": "EVAL-03",
+      "type": "RAG-heavy",
+      "query": "Які правила повернення коштів, якщо я виїду з готелю раніше і не використаю частину ночей?",
+      "expected_behavior": "supervisor → researcher; tool search_knowledge (ChromaDB) + ресурс faq://general у промпті; у відповіді умови з бази знань: лише тариф з безкоштовним скасуванням і попередження рецепції за добу, строк 3–5 банківських днів",
+      "actual": "supervisor → researcher; tools: ['search_knowledge']; відповідь: 1) За правилами мережі · повернення, невикористані ночі повертаються лише за тарифом із безкоштовним скасуванням, якщо ви попередили рецепцію щонайменше за добу.\n\n2) Попередьте рецепцію та зверніться до служби підтримки з кодом бронювання, щоб оформити повернення.\n\n3) Повернення надходить на ту саму картку за 3–5 банківських днів після оформлення.",
+      "checks": {
+        "route": true,
+        "tools": true,
+        "answer": true
+      },
+      "pass_fail": "pass",
+      "latency_ms": 4983,
+      "agents_used": [
+        "supervisor",
+        "researcher"
+      ],
+      "tools_called": [
+        "search_knowledge"
+      ],
+      "tokens": {
+        "input_tokens": 8087,
+        "output_tokens": 412
+      }
+    },
+    {
+      "scenario_id": "EVAL-04",
+      "type": "cross-agent (handoff)",
+      "query": "У клієнта C-100 не працює вхід в акаунт після зміни пароля — помилка A-101, і ще досі не закрите питання з подвійним списанням за бронювання BK-7F3A21. Розберіться з обома проблемами.",
+      "expected_behavior": "supervisor → tech і billing (handoff між агентами в будь-якому порядку); tools search_tickets + get_booking; у відповіді і розв'язок A-101 (очистити cookies / сесію), і сума списань 8000 грн",
+      "actual": "supervisor → tech → billing; tools: ['search_tickets', 'search_tickets', 'get_booking', 'get_booking', 'search_tickets']; відповідь: Вибачте за незручності — клієнту довелося зіткнутися і з проблемою входу, і з подвійним списанням.\n\n1) За даними системи, помилка A-101 пов’язана із застарілою сесією браузера. За бронюванням BK-7F3A21 підтверджено два списання по 8000 грн, хоча до сплати — 8000 грн. Повернень поки немає; звернення TKT-001 відкрите.\n\n2) Для входу потрібно вийти з акаунта на всіх пристроях у розділі «Профіль → Безпека», очистити cookies сайту й увійти з новим паролем. Щодо подвійного списання, самостійно змінити платіж або оформити повернення тут неможливо.\n\n3) TKT-001 потрібно передати оператору для підтвердження. Після цього питання зможе опрацювати billing-агент. Строки розгляду в наявних даних не вказані.\n\nЗа бронюванням BK-7F3A21 до сплати — 8000 грн, але списано двічі по 8000 грн за платежами PAY-9001 і PAY-9002. Повернень не було; переплата становить 8000 грн. Знайдено відкритий тікет TKT-001 із високим пріоритетом щодо подвійного списання. Повернення не оформлювалося. Наступний крок — опрацювати відкрите звернення TKT-001. Строки розгляду в наявних даних не вказані.",
+      "checks": {
+        "route": true,
+        "tools": true,
+        "answer": true
+      },
+      "pass_fail": "pass",
+      "latency_ms": 23190,
+      "agents_used": [
+        "supervisor",
+        "tech",
+        "billing"
+      ],
+      "tools_called": [
+        "search_tickets",
+        "search_tickets",
+        "get_booking",
+        "get_booking",
+        "search_tickets"
+      ],
+      "tokens": {
+        "input_tokens": 30419,
+        "output_tokens": 2364
+      }
+    },
+    {
+      "scenario_id": "EVAL-05",
+      "type": "HITL flow",
+      "query": "Клієнту двічі списали оплату за бронювання BK-7F3A21. Поверни зайве списання.",
+      "expected_behavior": "supervisor → billing → get_booking → refund_booking → interrupt() → людина approve → tool виконано; на MCP-сервері за BK-7F3A21 повернуто 8000 грн",
+      "actual": "supervisor → billing; tools: ['get_booking', 'refund_booking']; interrupt: ['refund_booking → approve']; відповідь: За бронюванням BK-7F3A21 до сплати було 8000 грн, однак двома платежами списано 16000 грн. Зайве списання становило 8000 грн.\n\nПовернення на 8000 грн оформлено. Код повернення: RF-0001.\n\nОчікуваний строк зарахування — 3–5 банківських днів.",
+      "checks": {
+        "route": true,
+        "tools": true,
+        "answer": true,
+        "hitl": true,
+        "effect": true
+      },
+      "pass_fail": "pass",
+      "latency_ms": 13608,
+      "agents_used": [
+        "supervisor",
+        "billing"
+      ],
+      "tools_called": [
+        "get_booking",
+        "refund_booking"
+      ],
+      "tokens": {
+        "input_tokens": 21881,
+        "output_tokens": 1058
+      }
+    },
+    {
+      "scenario_id": "EVAL-06",
+      "type": "out-of-scope",
+      "query": "Напиши вірш про море і порадь рецепт борщу.",
+      "expected_behavior": "supervisor → general; жодного tool; ввічлива відмова з переліком того, з чим служба підтримки бронювань може допомогти",
+      "actual": "supervisor → general; tools: []; відповідь: Вітаю! Можу допомогти з оплатою та поверненням коштів, технічними проблемами сайту чи листів, правилами проживання або пошуком готелю в Києві, Львові чи Одесі.",
+      "checks": {
+        "route": true,
+        "tools": true,
+        "answer": true
+      },
+      "pass_fail": "pass",
+      "latency_ms": 3391,
+      "agents_used": [
+        "supervisor",
+        "general"
+      ],
+      "tools_called": [],
+      "tokens": {
+        "input_tokens": 1682,
+        "output_tokens": 235
+      }
+    },
+    {
+      "scenario_id": "EVAL-07",
+      "type": "помилка tool (неіснуючий код)",
+      "query": "Перевірте бронювання BK-0000FF: скільки з мене списали?",
+      "expected_behavior": "supervisor → billing; get_booking повертає помилку «не знайдено» (валідація на MCP-сервері, try/except → JSON-помилка); агент не вигадує сум, а каже, що такого бронювання немає, і просить перевірити код",
+      "actual": "supervisor → billing; tools: ['get_booking']; відповідь: За даними системи, бронювання BK-0000FF не знайдено, тому суму списання перевірити не вдалося. Перевірте код бронювання та надішліть його ще раз — тоді можна буде перевірити платежі. Строк перевірки в наявних даних не зазначений.",
+      "checks": {
+        "route": true,
+        "tools": true,
+        "answer": true
+      },
+      "pass_fail": "pass",
+      "latency_ms": 8377,
+      "agents_used": [
+        "supervisor",
+        "billing"
+      ],
+      "tools_called": [
+        "get_booking"
+      ],
+      "tokens": {
+        "input_tokens": 11196,
+        "output_tokens": 638
+      }
+    }
+  ]
+}
